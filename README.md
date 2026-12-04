@@ -1,6 +1,6 @@
 # Mini Pinball
 
-**Status: Finished (v1.0, December 2026).** Playable on desktop and phones, installable, plays offline.
+**Status: Finished (v1.1, December 2026).** Playable on desktop and phones, installable, plays offline.
 
 A small carnival-night pinball table. Pull the plunger, then keep the ball alive with two flippers. Three star bumpers, two slingshots, three star lanes that raise your multiplier, and three targets that pay a bonus. Three balls, and your high score is saved.
 
@@ -10,11 +10,11 @@ A small carnival-night pinball table. Pull the plunger, then keep the ball alive
 
 ## How to play
 
-- **Launch:** hold Space or ↓ (or hold the screen) to pull the plunger back, then let go. A longer pull shoots harder.
+- **Launch:** hold Space or ↓ (or hold the screen) to pull the plunger back, then let go. A longer pull shoots harder; a quick tap does nothing.
 - **Flippers:** ←, A or Z for the left flipper; →, D or L for the right. On a phone, hold the left or right half of the screen.
-- Bumpers score 100 and slingshots 30. Rolling through all three star lanes at the top raises the multiplier, up to ×5, and pays 2,000.
+- Bumpers score 100 and slingshots 30. Rolling through all three star lanes at the top raises the multiplier, up to ×5, and pays 2,000. Each flipper press shifts the lit stars sideways, so you can line up the dark one. Lit stars and the multiplier carry over to your next ball.
 - Hitting all three orange targets on the left wall pays 5,000 and turns on the ball saver.
-- For 8 seconds after each launch the ball saver gives back one drained ball. You get 3 balls per game.
+- For 8 seconds after each launch the ball saver gives back a drained ball, once per ball. You get 3 balls per game.
 - P or Esc pauses. Enter plays again from the end screen.
 
 ## Run it locally
@@ -35,7 +35,7 @@ Vite and TypeScript with no runtime dependencies, drawn on a 2D canvas. `src/eng
 
 ## Verification
 
-- `npm test` (9 tests):
+- `npm test` (11 tests):
   - a launch leaves the plunger lane;
   - 40 random very fast balls never escape the cabinet;
   - a raised flipper sends a resting ball up the table;
@@ -44,9 +44,12 @@ Vite and TypeScript with no runtime dependencies, drawn on a 2D canvas. `src/eng
   - lighting all three star lanes raises the multiplier;
   - all three targets pay the bonus;
   - the lane gate keeps the ball out of the plunger lane;
-  - a simple flipper bot keeps balls alive for minutes and scores.
+  - a simple flipper bot keeps balls alive for minutes and scores;
+  - a quick tap on the plunger doesn't launch, and a weak pull never leaves the ball stuck;
+  - flipper presses shift the lit stars, and stars and multiplier carry to the next ball.
 - Engine checks while building: a game with no flipping ends in about 15 seconds, and random flipper mashing doesn't last much longer, so it takes real play to score.
 - Headless Chromium (Playwright): how-to, menu, launch and flippers at 1280×720 with the keyboard and at 390×844 and 844×390 with touch; a minute of play driven by real key presses; game over with the high score saved; Enter plays again; Esc pauses; the service worker registers. No console errors.
+- Haiku play-test on the live site (keyboard, phone touch in portrait and landscape). It found no crashes and no ball passing through walls or flippers. It did find that a quick tap launched a waiting ball, that the multiplier was almost never reached, that short and medium pulls launched the same, and that Enter also pulled the plunger. v1.1 fixes these: a minimum pull, lane-change stars that carry over between balls, a wider launch range, and Enter removed from the launch keys. It also moves the launch hint off the flippers and clears up the ball-saver wording. While re-checking, a bot found a spot where the ball could rest between the left rail and the flipper pivot. The rails now end on top of the flippers. In 12 bot games afterwards the ball never sat still for more than a second, and most games reached ×2 or better.
 - Not tested: real phones and how the music sounds on phone speakers.
 
 ## Known limitations

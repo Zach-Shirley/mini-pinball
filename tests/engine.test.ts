@@ -102,4 +102,28 @@ describe('Mini Pinball', () => {
     expect(time / 4).toBeGreaterThan(40);
     expect(total / 4).toBeGreaterThan(3000);
   }, 120000);
+  it('a quick tap on the plunger does not launch; a weak pull may fall back but never gets stuck', () => {
+    const t = new Table();
+    t.plunge(true); t.step(DT); t.plunge(false);
+    run(t, 1);
+    expect(t.inLane).toBe(true);
+    expect(t.ball.y).toBe(640);
+    expect(t.drainEvents().some(e => e.type === 'launch')).toBe(false);
+    t.plunge(true); run(t, 0.15); t.plunge(false); run(t, 3);
+    expect(t.inLane ? t.ball.y === 640 : true).toBe(true);
+  });
+  it('flipper presses shift the lit stars, and lit stars and the multiplier carry to the next ball', () => {
+    const t = new Table();
+    t.inLane = false; t.saveLeft = 0;
+    t.rollovers[0].lit = true;
+    t.flip(1, true); t.flip(1, false);
+    expect(t.rollovers.map(r => r.lit)).toEqual([false, true, false]);
+    t.flip(-1, true); t.flip(-1, false);
+    expect(t.rollovers.map(r => r.lit)).toEqual([true, false, false]);
+    t.mult = 3;
+    t.ball = { x: 186, y: 690, vx: 0, vy: 300 }; run(t, 0.3);
+    expect(t.ballsLeft).toBe(2);
+    expect(t.mult).toBe(3);
+    expect(t.rollovers[0].lit).toBe(true);
+  });
 });

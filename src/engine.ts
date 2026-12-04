@@ -33,8 +33,8 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: numbe
 export function buildTable() {
   const walls: Seg[] = [
     { a: v(20, 205), b: v(20, 500) },                      // left wall
-    { a: v(20, 500), b: v(104, 586) },                     // left guide to the flipper
-    { a: v(LANE_X, 500), b: v(268, 586) },                 // right guide to the flipper
+    { a: v(20, 500), b: v(108, 583) },                     // left guide, ending on top of the flipper's pivot so nothing can wedge there
+    { a: v(LANE_X, 500), b: v(264, 583) },                 // right guide, likewise
     { a: v(LANE_X, 205), b: v(LANE_X, H + 40) },           // inner wall of the plunger lane
     { a: v(382, 200), b: v(382, H + 40) },                 // outer right wall
     ...arc(201, 205, 181, Math.PI, Math.PI * 2, 22),       // the top arch
@@ -85,18 +85,26 @@ export class Table {
   resetBall() { this.ball = { x: 367, y: 640, vx: 0, vy: 0 }; this.inLane = true; this.charge = 0; this.charging = false; }
   flip(side: -1 | 1, on: boolean) {
     const f = this.flippers[side < 0 ? 0 : 1];
-    if (on && !f.pressed && !this.over) this.events.push({ type: 'flip', side });
+    if (on && !f.pressed && !this.over) {
+      this.events.push({ type: 'flip', side });
+      // lane change: a flipper press shifts the lit stars left or right, to line up the gap with the ball
+      if (!this.inLane) {
+        const lit = this.rollovers.map(r => r.lit), n = lit.length;
+        this.rollovers.forEach((r, i) => { r.lit = lit[(i - side + n) % n]; });
+      }
+    }
     f.pressed = on;
   }
   /** Hold to pull the plunger back, release to launch. */
   plunge(on: boolean) {
     if (!this.inLane || this.over) { this.charging = false; return; }
-    if (on) { this.charging = true; return; }
-    if (this.charging) { const c = this.charge; this.charging = false; this.launch(Math.max(0.35, c)); }
+    if (on) { if (this.ball.y >= 630) this.charging = true; return; }   // only once the ball rests on the plunger
+    // a quick tap doesn't launch: the plunger has to be pulled back a little
+    if (this.charging) { const c = this.charge; this.charging = false; if (c >= 0.12) this.launch(c); else this.charge = 0; }
   }
   launch(power: number) {
     if (!this.inLane || this.ball.y < 600) return;
-    this.ball.vy = -(900 + 650 * Math.min(1, power)); this.ball.vx = 0;
+    this.ball.vy = -(760 + 820 * Math.min(1, power)); this.ball.vx = 0;
     this.charging = false; this.charge = 0;
     if (!this.saveUsed) this.saveLeft = SAVE_TIME;
     this.events.push({ type: 'launch', power });
@@ -153,7 +161,7 @@ export class Table {
     for (const f of this.flippers) this.hitFlipper(f);
     for (let i = 0; i < this.rollovers.length; i++) {
       const r = this.rollovers[i];
-      if (Math.hypot(b.x - r.x, b.y - r.y) < 14 && r.flash === 0) {
+      if (Math.hypot(b.x - r.x, b.y - r.y) < 18 && r.flash === 0) {
         r.flash = 0.5;
         if (!r.lit) { r.lit = true; this.add(500); this.events.push({ type: 'rollover', i }); }
         else this.add(50);
@@ -217,8 +225,7 @@ export class Table {
     this.ballsLeft--;
     this.events.push({ type: 'drain', left: this.ballsLeft });
     if (this.ballsLeft <= 0) { this.over = true; this.events.push({ type: 'over' }); return; }
-    this.ballNo++; this.mult = 1; this.saveUsed = false;
-    for (const r of this.rollovers) r.lit = false;
+    this.ballNo++; this.saveUsed = false;   // lit stars and the multiplier carry over to the next ball
     this.resetBall();
   }
   drainEvents() { const e = this.events; this.events = []; return e; }

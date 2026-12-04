@@ -86,5 +86,5 @@ html, body { margin: 0; height: 100%; background: #1a0f2e; overflow: hidden; tou
 .pill.mult b { color: #ffcc3a; }
 .balls { letter-spacing: 2px; font-size: 14px; }
 .end-score { margin: 0; text-align: center; font-size: 44px; font-weight: 900; }
-.hint { bottom: 9%; background: rgba(90, 30, 90, 0.6); }
+.hint { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 50px); background: rgba(90, 30, 90, 0.75); white-space: normal; text-align: center; max-width: calc(100vw - 24px); }
 @media (max-width: 460px) { .pill .lbl { display: none; } .pill { padding: 6px 10px; } }

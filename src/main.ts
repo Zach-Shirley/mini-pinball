@@ -300,7 +300,7 @@ $('sfx-btn').addEventListener('click', () => { unlock(); setSfx(!getPrefs().sfx)
 
 // ---------- controls ----------
 const keys = new Set<string>();
-const LEFT = ['arrowleft', 'a', 'z', 'shift'], RIGHT = ['arrowright', 'd', 'l', '/'], PLUNGE = [' ', 'arrowdown', 's', 'enter'];
+const LEFT = ['arrowleft', 'a', 'z', 'shift'], RIGHT = ['arrowright', 'd', 'l', '/'], PLUNGE = [' ', 'arrowdown', 's'];
 function applyInput() {
   if (state !== 'play') return;
   const kl = LEFT.some(k => keys.has(k)), kr = RIGHT.some(k => keys.has(k));
