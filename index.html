@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#1a0f2e" />
+    <meta name="description" content="Mini Pinball: a small carnival-night pinball table. Bumpers, slingshots, star lanes and a ball saver. Three balls, beat your best score." />
+    <meta property="og:title" content="Mini Pinball" />
+    <meta property="og:description" content="A small carnival-night pinball table for keyboard or touch. Light the star lanes to multiply your score." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Mini Pinball</title>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <div class="pill"><span class="lbl">Score</span><b id="score">0</b></div>
+      <div class="pill mult"><b id="mult">×1</b></div>
+      <div class="pill"><span class="lbl">Ball</span><span class="balls" id="balls">●●●</span></div>
+      <button class="pill btn-pause" id="pause" type="button" aria-label="Pause">❚❚</button>
+    </div>
+    <div class="hint" id="hint" hidden>Hold to pull the plunger, let go to launch</div>
+    <div class="banner" id="banner"></div>
+
+    <section class="overlay" id="menu">
+      <div class="panel">
+        <h1 class="logo">Mini <span>Pinball</span></h1>
+        <p class="tag">A little carnival table. Keep the ball alive, light the stars, beat your best!</p>
+        <button class="btn primary" id="play" type="button">Play</button>
+        <button class="btn" id="how-btn" type="button">How to play</button>
+        <div class="toggles">
+          <button class="chip" id="music-btn" type="button" aria-pressed="true">♪ Music</button>
+          <button class="chip" id="sfx-btn" type="button" aria-pressed="true">🔊 Sound</button>
+        </div>
+        <p class="records" id="records"></p>
+      </div>
+    </section>
+
+    <section class="overlay" id="how" hidden>
+      <div class="panel">
+        <h2>How to play</h2>
+        <ul class="how">
+          <li><b>Launch:</b> hold <b>Space</b> or <b>↓</b> (or hold the screen) to pull the plunger, then let go. Longer pull, harder shot.</li>
+          <li><b>Flippers:</b> <b>←</b>, <b>A</b> or <b>Z</b> for the left, <b>→</b>, <b>D</b> or <b>L</b> for the right. On a phone, tap and hold the <b>left or right half</b> of the screen.</li>
+          <li><b>Bumpers</b> score 100. Roll through all <b>three star lanes</b> at the top to raise the multiplier (up to ×5).</li>
+          <li>Hit all <b>three targets</b> on the left wall for a 5,000 bonus and a free ball save.</li>
+          <li>For the first seconds after a launch, the <b>ball saver</b> gives back a drained ball once. You get 3 balls.</li>
+          <li>P or Esc pauses. Enter plays again from the end screen.</li>
+        </ul>
+        <button class="btn primary" id="how-close" type="button">Got it</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="paused" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="btn primary" id="resume" type="button">Resume</button>
+        <button class="btn" id="restart" type="button">Restart</button>
+        <button class="btn" id="quit" type="button">Main menu</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="end" hidden>
+      <div class="panel">
+        <h2 id="end-title">Game over</h2>
+        <p class="end-score" id="end-score"></p>
+        <p class="tag" id="end-text"></p>
+        <button class="btn primary" id="end-primary" type="button">Play again</button>
+        <button class="btn" id="end-secondary" type="button">Menu</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
