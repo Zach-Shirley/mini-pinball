@@ -1,4 +1,4 @@
-// Mini Pinball rules and physics: a small carnival table with two flippers, three bumpers,
+// Mini Pinball rules and physics: a small carnival table with two flippers, three bumpers, two pop posts,
 // two slingshots, three rollover lanes and three standup targets. Three balls per game.
 
 export const W = 400, H = 700;
@@ -12,7 +12,7 @@ export const SAVE_TIME = 8;    // seconds of ball saver after each launch
 
 export interface Vec { x: number; y: number }
 export interface Seg { a: Vec; b: Vec; kick?: number; kind?: 'wall' | 'sling' | 'target' | 'gate'; id?: number }
-export interface Bumper { x: number; y: number; r: number; flash: number }
+export interface Bumper { x: number; y: number; r: number; flash: number; pts: number }
 export interface Flipper { px: number; py: number; len: number; rest: number; up: number; a: number; w: number; side: -1 | 1; pressed: boolean }
 export interface Rollover { x: number; y: number; lit: boolean; flash: number }
 export type Event =
@@ -50,7 +50,11 @@ export function buildTable() {
     { a: v(21, 325), b: v(21, 353), kind: 'target', id: 1 },
     { a: v(21, 365), b: v(21, 393), kind: 'target', id: 2 },
   ];
-  const bumpers: Bumper[] = [{ x: 132, y: 235, r: 23, flash: 0 }, { x: 238, y: 235, r: 23, flash: 0 }, { x: 185, y: 315, r: 23, flash: 0 }];
+  const bumpers: Bumper[] = [
+    { x: 132, y: 235, r: 23, flash: 0, pts: 100 }, { x: 238, y: 235, r: 23, flash: 0, pts: 100 }, { x: 185, y: 315, r: 23, flash: 0, pts: 100 },
+    // two little pop posts liven up the middle of the table
+    { x: 98, y: 392, r: 13, flash: 0, pts: 50 }, { x: 274, y: 392, r: 13, flash: 0, pts: 50 },
+  ];
   const rollovers: Rollover[] = [{ x: 135, y: 88, lit: false, flash: 0 }, { x: 185, y: 86, lit: false, flash: 0 }, { x: 235, y: 88, lit: false, flash: 0 }];
   const flippers: Flipper[] = [
     { px: 108, py: 592, len: 66, rest: 0.52, up: -0.48, a: 0.52, w: 0, side: -1, pressed: false },
@@ -153,9 +157,9 @@ export class Table {
         const nx = dx / d, ny = dy / d;
         b.x = bp.x + nx * (bp.r + BALL_R); b.y = bp.y + ny * (bp.r + BALL_R);
         const vn = b.vx * nx + b.vy * ny;
-        const out = Math.max(520, -vn * 0.9);
+        const out = Math.max(bp.r > 20 ? 520 : 380, -vn * 0.9);
         b.vx += (out - vn) * nx; b.vy += (out - vn) * ny;
-        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(100); this.events.push({ type: 'bumper', i }); }
+        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(bp.pts); this.events.push({ type: 'bumper', i }); }
       }
     }
     for (const f of this.flippers) this.hitFlipper(f);

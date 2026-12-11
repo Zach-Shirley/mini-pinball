@@ -35,7 +35,7 @@ const X = (x: number) => ox + x * S;
 const Y = (y: number) => oy + y * S;
 
 // ---------- drawing ----------
-const BUMPER_COLORS = ['#ff4f8a', '#3fc6ff', '#ffcc3a'];
+const BUMPER_COLORS = ['#ff4f8a', '#3fc6ff', '#ffcc3a', '#8dff9a', '#8dff9a'];
 function drawBackground() {
   const bg = g.createRadialGradient(W / 2, H * 0.3, 10, W / 2, H * 0.3, Math.max(W, H));
   bg.addColorStop(0, '#3a1a5a'); bg.addColorStop(1, '#0d0618');
@@ -212,7 +212,7 @@ function handle(events: Event[]) {
   const quiet = demo;
   for (const e of events) {
     switch (e.type) {
-      case 'bumper': { const bp = table.bumpers[e.i]; if (!quiet) sfx('bumper', e.i); pop(bp.x, bp.y - 30, `+${100 * table.mult}`, '#fff'); break; }
+      case 'bumper': { const bp = table.bumpers[e.i]; if (!quiet) sfx('bumper', e.i); pop(bp.x, bp.y - 30, `+${bp.pts * table.mult}`, '#fff'); break; }
       case 'sling': slingFlash[e.side] = 0.12; if (!quiet) sfx('sling'); break;
       case 'flip': if (!quiet) sfx('flip', e.side); break;
       case 'wall': if (!quiet) sfx('wall', e.speed); break;

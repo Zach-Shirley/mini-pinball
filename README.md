@@ -2,7 +2,7 @@
 
 **Status: Finished (v1.1, December 2026).** Playable on desktop and phones, installable, plays offline.
 
-A small carnival-night pinball table. Pull the plunger, then keep the ball alive with two flippers. Three star bumpers, two slingshots, three star lanes that raise your multiplier, and three targets that pay a bonus. Three balls, and your high score is saved.
+A small carnival-night pinball table. Pull the plunger, then keep the ball alive with two flippers. Three star bumpers, two little pop posts, two slingshots, three star lanes that raise your multiplier, and three targets that pay a bonus. Three balls, and your high score is saved.
 
 **Play:** https://zach-shirley.github.io/mini-pinball/
 
