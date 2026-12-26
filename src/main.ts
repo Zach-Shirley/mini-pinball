@@ -1,15 +1,17 @@
 import './style.css';
 import { Table, W as TW, H as TH, BALL_R, LANE_X, type Event } from './engine';
 import { getPrefs, setMusic, setPlaying, setSfx, sfx, unlock } from './audio';
+import { HeldKeys, LEFT, PLUNGE, RIGHT } from './keys';
+import { saved } from './storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('scene');
 const g = cv.getContext('2d')!;
 const best = {
-  get score() { return Number(localStorage.getItem('mini-pinball.best') || 0); },
-  set score(v: number) { localStorage.setItem('mini-pinball.best', String(v)); },
-  get games() { return Number(localStorage.getItem('mini-pinball.games') || 0); },
-  set games(v: number) { localStorage.setItem('mini-pinball.games', String(v)); },
+  get score() { return Number(saved.getItem('mini-pinball.best') || 0); },
+  set score(v: number) { saved.setItem('mini-pinball.best', String(v)); },
+  get games() { return Number(saved.getItem('mini-pinball.games') || 0); },
+  set games(v: number) { saved.setItem('mini-pinball.games', String(v)); },
 };
 
 let table = new Table();
@@ -246,6 +248,8 @@ function start() {
   last = performance.now(); acc = 0;
   hud();
 }
+/** Leaving a game from the pause screen keeps a new high score. */
+function keepScore() { if (table.score > best.score) best.score = table.score; }
 function gameOver() {
   state = 'over'; setPlaying(false); $('hint').hidden = true;
   sfx('over');
@@ -280,7 +284,7 @@ function openMenu() {
   state = 'menu'; setPlaying(false); demo = true;
   table = new Table();
   $('hud').hidden = true; $('hint').hidden = true;
-  $('records').textContent = best.score ? `High score ${best.score.toLocaleString()} · ${best.games} game${best.games === 1 ? '' : 's'} played` : '';
+  $('records').textContent = best.score ? `High score ${best.score.toLocaleString()}${best.games ? ` · ${best.games} game${best.games === 1 ? '' : 's'} played` : ''}` : '';
   syncToggles();
   show('menu');
 }
@@ -288,26 +292,25 @@ function openMenu() {
 const click = (id: string, fn: () => void) => $(id).addEventListener('click', () => { unlock(); sfx('click'); fn(); });
 click('play', start);
 click('how-btn', () => show('how'));
-click('how-close', () => { localStorage.setItem('mini-pinball.seenHow', '1'); openMenu(); });
+click('how-close', () => { saved.setItem('mini-pinball.seenHow', '1'); openMenu(); });
 click('pause', pause);
 click('resume', resume);
-click('restart', start);
-click('quit', openMenu);
+click('restart', () => { keepScore(); start(); });
+click('quit', () => { keepScore(); openMenu(); });
 click('end-primary', start);
 click('end-secondary', openMenu);
 $('music-btn').addEventListener('click', () => { unlock(); setMusic(!getPrefs().music); syncToggles(); });
 $('sfx-btn').addEventListener('click', () => { unlock(); setSfx(!getPrefs().sfx); syncToggles(); sfx('click'); });
 
 // ---------- controls ----------
-const keys = new Set<string>();
-const LEFT = ['arrowleft', 'a', 'z', 'shift'], RIGHT = ['arrowright', 'd', 'l', '/'], PLUNGE = [' ', 'arrowdown', 's'];
+const keys = new HeldKeys();
 function applyInput() {
   if (state !== 'play') return;
-  const kl = LEFT.some(k => keys.has(k)), kr = RIGHT.some(k => keys.has(k));
+  const kl = keys.any(LEFT), kr = keys.any(RIGHT);
   let tl = false, tr = false, tp = false;
   for (const side of holds.values()) { if (table.inLane) tp = true; else if (side < 0) tl = true; else tr = true; }
   table.flip(-1, kl || tl); table.flip(1, kr || tr);
-  const wantPlunge = PLUNGE.some(k => keys.has(k)) || tp;
+  const wantPlunge = keys.any(PLUNGE) || tp;
   if (wantPlunge !== table.charging) table.plunge(wantPlunge);
 }
 addEventListener('keydown', e => {
@@ -316,18 +319,18 @@ addEventListener('keydown', e => {
   if (state === 'play' && [...LEFT, ...RIGHT, ...PLUNGE].includes(k)) {
     e.preventDefault();
     if (e.repeat) return;
-    keys.add(k); applyInput();
+    keys.down(e); applyInput();
     return;
   }
   if (k === 'escape' || k === 'p') {
     if (state === 'play') return pause();
     if (state === 'paused') return resume();
-    if (k === 'escape' && !$('how').hidden) { localStorage.setItem('mini-pinball.seenHow', '1'); return openMenu(); }
+    if (k === 'escape' && !$('how').hidden) { saved.setItem('mini-pinball.seenHow', '1'); return openMenu(); }
     if (k === 'escape' && !$('end').hidden) return openMenu();
   }
   if (!$('end').hidden && k === 'enter' && document.activeElement === document.body) { e.preventDefault(); $('end-primary').click(); }
 });
-addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); applyInput(); });
+addEventListener('keyup', e => { keys.up(e); applyInput(); });
 // touch / mouse: hold the left or right half; while the ball waits in the lane, hold anywhere to pull the plunger
 const holds = new Map<number, number>();
 cv.addEventListener('pointerdown', e => { unlock(); if (state !== 'play') return; e.preventDefault(); holds.set(e.pointerId, e.clientX < W / 2 ? -1 : 1); applyInput(); });
@@ -335,7 +338,7 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if 
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => { keys.clear(); holds.clear(); pause(); });
 
-if (!localStorage.getItem('mini-pinball.seenHow')) { openMenu(); show('how'); } else openMenu();
+if (!saved.getItem('mini-pinball.seenHow')) { openMenu(); show('how'); } else openMenu();
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
