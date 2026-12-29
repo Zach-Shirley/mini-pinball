@@ -250,7 +250,6 @@ function handle(events: Event[]) {
       case 'act': if (!quiet) {
         sfx('lanes'); shake = 0.3;
         banner(e.reward === 'finale' ? 'Grand finale!' : e.reward === 'two' ? 'Two balls!' : 'Ball saver on!');
-        pop(186, 430, `Act ${e.i + 1} done!`, '#ffcc3a');
         break;
       } break;
       case 'ballIn': if (!quiet) sfx('ball'); break;
