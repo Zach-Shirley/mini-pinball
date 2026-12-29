@@ -92,3 +92,6 @@ html, body { margin: 0; height: 100%; background: #1a0f2e; overflow: hidden; tou
 #how .panel { overflow: hidden; }
 #how .panel > * { flex-shrink: 0; }
 #how .panel > .how { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding-right: 4px; }
+/* the act is painted on the table; on a phone held sideways that is too small to read, so it goes in the top bar */
+.pill.act { display: none; }
+@media (max-height: 520px) { .pill.act { display: flex; font-size: 14px; } .pill.act:empty { display: none; } .pill.act b { font-size: 14px; color: #ffcc3a; } }

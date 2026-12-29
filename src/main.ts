@@ -1,5 +1,5 @@
 import './style.css';
-import { Table, W as TW, H as TH, BALL_R, LANE_X, type Event } from './engine';
+import { ACTS, FINALE_TIME, Table, W as TW, H as TH, BALL_R, LANE_X, type Event } from './engine';
 import { getPrefs, setMusic, setPlaying, setSfx, sfx, unlock } from './audio';
 import { HeldKeys, LEFT, PLUNGE, RIGHT } from './keys';
 import { saved } from './storage';
@@ -81,6 +81,20 @@ function drawTable() {
     g.beginPath(); g.ellipse(x, y, 16 * S, 11 * S, 0, 0, 7); g.fill(); g.shadowBlur = 0;
     g.fillStyle = lit ? '#2a1a04' : 'rgba(255,255,255,0.35)'; g.fillText(l, x, y + 1);
   });
+  // the show: which act is on, how far along, and what it brings
+  if (state !== 'menu') {
+    const a = table.show, fin = table.finaleLeft > 0, mid = X(186), big = fin || table.ballsInPlay > 1;
+    g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `800 ${11 * S}px ui-rounded, system-ui, sans-serif`;
+    g.fillText(fin ? 'GRAND FINALE' : `ACT ${a.n + 1} OF ${ACTS.length}`, mid, Y(446));
+    g.fillStyle = fin && Math.sin(clock * 10) > 0 ? '#ffcc3a' : '#fff'; g.font = `900 ${17 * S}px ui-rounded, system-ui, sans-serif`;
+    g.fillText(fin ? 'Double points!' : a.name, mid, Y(467));
+    const part = fin ? table.finaleLeft / FINALE_TIME : a.done / a.need;
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.roundRect(X(131), Y(482), 110 * S, 9 * S, 5 * S); g.fill();
+    if (part > 0) { g.fillStyle = fin ? '#ff4f8a' : '#ffcc3a'; g.beginPath(); g.roundRect(X(131), Y(482), Math.max(9, 110 * part) * S, 9 * S, 5 * S); g.fill(); }
+    g.fillStyle = '#7dffb0'; g.font = `800 ${12 * S}px ui-rounded, system-ui, sans-serif`;
+    g.fillText(fin ? '' : a.reward === 'save' ? 'wins a ball saver' : a.reward === 'two' ? 'wins a second ball' : 'wins the grand finale', mid, Y(507));
+    if (big && !fin) { g.fillStyle = '#ffcc3a'; g.fillText(`${table.ballsInPlay} balls!`, mid, Y(527)); }
+  }
   // ball save light
   const saving = table.saveLeft > 0 && (table.saveLeft > 2 || Math.sin(clock * 20) > 0);
   g.fillStyle = saving ? '#7dffb0' : 'rgba(255,255,255,0.08)';
@@ -134,6 +148,14 @@ function drawTable() {
     g.fillStyle = 'rgba(20,8,36,0.8)'; g.beginPath(); g.arc(X(b.x), Y(b.y), b.r * 0.62 * S, 0, 7); g.fill();
     star(X(b.x), Y(b.y), b.r * 0.42 * S, hot ? '#fff' : c, false);
   });
+  // what to aim for in this act
+  if (state !== 'menu' && !table.finaleLeft) {
+    const beat = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(clock * 5)), goal = table.show.goal;
+    g.strokeStyle = g.fillStyle = `rgba(255,240,170,${beat})`; g.lineWidth = 2.5 * S;
+    if (goal === 'bumpers') for (const b of table.bumpers) { g.beginPath(); g.arc(X(b.x), Y(b.y), (b.r + 7) * S, 0, 7); g.stroke(); }
+    if (goal === 'targets') table.targets.forEach((s, i) => { if (table.targetHit[i]) return; const y = (s.a.y + s.b.y) / 2, x = 38 + 4 * Math.sin(clock * 5); g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x + 13), Y(y - 8)); g.lineTo(X(x + 13), Y(y + 8)); g.closePath(); g.fill(); });
+    if (goal === 'stars') for (const r of table.rollovers) if (!r.lit) { g.beginPath(); g.arc(X(r.x), Y(r.y), 15 * S, 0, 7); g.stroke(); }
+  }
   // plunger
   const py = 652 + table.charge * 30;
   g.fillStyle = '#9a8ab8'; g.fillRect(X(360), Y(py), 14 * S, (TH + 10 - py) * S);
@@ -151,10 +173,11 @@ function drawTable() {
     g.fillStyle = '#ff4f8a'; g.beginPath(); g.arc(X(fl.px), Y(fl.py), 3.5 * S, 0, 7); g.fill();
   }
   // ball
-  const b = table.ball;
-  const bg = g.createRadialGradient(X(b.x - 3), Y(b.y - 3), 1, X(b.x), Y(b.y), BALL_R * S);
-  bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.5, '#c8c8d8'); bg.addColorStop(1, '#5a5670');
-  g.fillStyle = bg; g.beginPath(); g.arc(X(b.x), Y(b.y), BALL_R * S, 0, 7); g.fill();
+  for (const b of [table.ball, ...table.extras]) {
+    const bg = g.createRadialGradient(X(b.x - 3), Y(b.y - 3), 1, X(b.x), Y(b.y), BALL_R * S);
+    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.5, '#c8c8d8'); bg.addColorStop(1, '#5a5670');
+    g.fillStyle = bg; g.beginPath(); g.arc(X(b.x), Y(b.y), BALL_R * S, 0, 7); g.fill();
+  }
 }
 function star(x: number, y: number, r: number, color: string, glow: boolean) {
   g.fillStyle = color;
@@ -195,7 +218,7 @@ function frame(now: number) {
   slingFlash[0] = Math.max(0, slingFlash[0] - dt); slingFlash[1] = Math.max(0, slingFlash[1] - dt);
   for (const p of pops) p.t += dt;
   while (pops.length && pops[0].t > 0.9) pops.shift();
-  if (state === 'play') { hud(); $('hint').hidden = !(table.inLane && table.ballNo === 1 && !table.charging && best.games < 3); }
+  if (state === 'play') { hud(); hints(dt); }
   draw();
   requestAnimationFrame(frame);
 }
@@ -205,6 +228,7 @@ function demoBot() {
   const t = table, b = t.ball;
   if (t.over) { table = new Table(); return; }
   if (t.inLane) { if (!t.charging) t.plunge(true); else if (t.charge > 0.55 + Math.random() * 0.4) t.plunge(false); return; }
+  if (t.extras.length) { const low = [b, ...t.extras].filter(q => q.y > 545 && q.y < 620 && q.vy > -50); t.flip(-1, low.some(q => q.x < 190)); t.flip(1, low.some(q => q.x >= 182)); return; }
   demoHold = Math.hypot(b.vx, b.vy) < 40 && b.y > 540 ? demoHold + 1 : 0;
   const near = b.y > 545 && b.y < 620 && b.vy > -50 && demoHold < 40;
   t.flip(-1, near && b.x < 190); t.flip(1, near && b.x >= 182);
@@ -216,18 +240,40 @@ function handle(events: Event[]) {
     switch (e.type) {
       case 'bumper': { const bp = table.bumpers[e.i]; if (!quiet) sfx('bumper', e.i); pop(bp.x, bp.y - 30, `+${bp.pts * table.mult}`, '#fff'); break; }
       case 'sling': slingFlash[e.side] = 0.12; if (!quiet) sfx('sling'); break;
-      case 'flip': if (!quiet) sfx('flip', e.side); break;
+      case 'flip': if (!quiet && !table.inLane) flips++; if (!quiet) sfx('flip', e.side); break;
       case 'wall': if (!quiet) sfx('wall', e.speed); break;
       case 'rollover': { const r = table.rollovers[e.i]; if (!quiet) sfx('rollover', e.i); pop(r.x, r.y + 18, '★', '#ffcc3a'); break; }
-      case 'lanes': if (!quiet) { sfx('lanes'); banner(`Stars lit! ×${e.mult}`); } break;
+      case 'lanes': if (!quiet) { sfx('lanes'); if (!events.some(x => x.type === 'act')) banner(`Stars lit! ×${e.mult}`); } break;
       case 'target': { const s = table.targets[e.i]; if (!quiet) sfx('target', e.i); pop(50, (s.a.y + s.b.y) / 2, `+${750 * table.mult}`, '#7dffb0'); break; }
-      case 'targets': if (!quiet) { sfx('targets'); banner('Targets! +5,000'); } break;
+      case 'targets': if (!quiet) { sfx('targets'); if (!events.some(x => x.type === 'act')) banner('Targets! +5,000'); } break;
       case 'launch': if (!quiet) sfx('launch'); break;
+      case 'act': if (!quiet) {
+        sfx('lanes'); shake = 0.3;
+        banner(e.reward === 'finale' ? 'Grand finale!' : e.reward === 'two' ? 'Two balls!' : 'Ball saver on!');
+        pop(186, 430, `Act ${e.i + 1} done!`, '#ffcc3a');
+        break;
+      } break;
+      case 'ballIn': if (!quiet) sfx('ball'); break;
+      case 'ballOut': if (!quiet) { sfx('drain'); shake = 0.25; } break;
+      case 'finaleEnd': if (!quiet) banner('What a show!'); break;
       case 'save': if (!quiet) { sfx('save'); banner('Ball saved!'); } break;
       case 'drain': if (!quiet) { sfx('drain'); shake = 0.6; if (e.left > 0) { banner(e.left === 1 ? 'Last ball!' : `Ball ${table.ballNo}`); setTimeout(() => state === 'play' && sfx('ball'), 600); } } break;
       case 'over': if (!quiet) gameOver(); break;
     }
   }
+}
+// short tips in the first few games, one at a time
+let flips = 0, showT = 0;
+function hints(dt: number) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let text = '';
+  if (best.games < 3 && table.ballNo === 1) {
+    if (table.inLane) { if (!table.charging && table.ball.y > 630) text = 'Hold to pull the plunger, let go to launch'; }
+    else if (flips < 4 && best.games === 0) text = touch ? 'Tap the left or right side to flip' : '← and → work the flippers';
+    else if (showT < 6) { showT += dt; text = `The show: ${table.show.name.toLowerCase()}! ${table.show.goal === 'bumpers' ? 'They have glowing rings.' : ''}`; }
+  }
+  if ($('hint').textContent !== text) $('hint').textContent = text;
+  $('hint').hidden = !text;
 }
 function pop(x: number, y: number, text: string, color: string) { pops.push({ x, y, text, t: 0, color }); }
 
@@ -235,11 +281,13 @@ function hud() {
   $('score').textContent = table.score.toLocaleString();
   $('mult').textContent = `×${table.mult}`;
   $('balls').textContent = `${table.ballNo} of 3`;
+  const a = table.show, act = table.finaleLeft > 0 ? '<b>Double points!</b>' : `${a.name} <b>${a.done}/${a.need}</b>`;
+  if ($('h-act').innerHTML !== act) $('h-act').innerHTML = act;
 }
 function banner(text: string) { const b = $('banner'); b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 function start() {
-  table = new Table(); demo = false; pops.length = 0;
+  table = new Table(); demo = false; pops.length = 0; flips = 0; showT = 0;
   state = 'play'; hideAll();
   $('hud').hidden = false;
   keys.clear(); holds.clear();
@@ -292,7 +340,7 @@ function openMenu() {
 const click = (id: string, fn: () => void) => $(id).addEventListener('click', () => { unlock(); sfx('click'); fn(); });
 click('play', start);
 click('how-btn', () => show('how'));
-click('how-close', () => { saved.setItem('mini-pinball.seenHow', '1'); openMenu(); });
+click('how-close', openMenu);
 click('pause', pause);
 click('resume', resume);
 click('restart', () => { keepScore(); start(); });
@@ -325,7 +373,7 @@ addEventListener('keydown', e => {
   if (k === 'escape' || k === 'p') {
     if (state === 'play') return pause();
     if (state === 'paused') return resume();
-    if (k === 'escape' && !$('how').hidden) { saved.setItem('mini-pinball.seenHow', '1'); return openMenu(); }
+    if (k === 'escape' && !$('how').hidden) return openMenu();
     if (k === 'escape' && !$('end').hidden) return openMenu();
   }
   if (!$('end').hidden && k === 'enter' && document.activeElement === document.body) { e.preventDefault(); $('end-primary').click(); }
@@ -338,7 +386,7 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if 
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => { keys.clear(); holds.clear(); pause(); });
 
-if (!saved.getItem('mini-pinball.seenHow')) { openMenu(); show('how'); } else openMenu();
+openMenu();
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

@@ -10,6 +10,19 @@ const SUB = 8;                 // physics substeps per step
 export const LANE_X = 352;     // the plunger lane is to the right of this wall
 export const SAVE_TIME = 8;    // seconds of ball saver after each launch
 
+export const FINALE_TIME = 20; // seconds of double points in the grand finale
+
+/** The show: four acts, one after another. Each pays a bonus and a reward; the last one is the grand finale. */
+export interface Act { name: string; need: number; goal: 'bumpers' | 'targets' | 'stars'; reward: 'save' | 'two' | 'finale' }
+export const ACTS: Act[] = [
+  { name: 'Pop the bumpers', need: 8, goal: 'bumpers', reward: 'save' },
+  { name: 'Hit the targets', need: 3, goal: 'targets', reward: 'two' },
+  { name: 'Light the stars', need: 3, goal: 'stars', reward: 'save' },
+  { name: 'Bumper finish', need: 15, goal: 'bumpers', reward: 'finale' },
+];
+export const ACT_BONUS = 1000;
+
+export interface Ball { x: number; y: number; vx: number; vy: number; stuck?: number }
 export interface Vec { x: number; y: number }
 export interface Seg { a: Vec; b: Vec; kick?: number; kind?: 'wall' | 'sling' | 'target' | 'gate'; id?: number }
 export interface Bumper { x: number; y: number; r: number; flash: number; pts: number }
@@ -18,7 +31,8 @@ export interface Rollover { x: number; y: number; lit: boolean; flash: number }
 export type Event =
   | { type: 'bumper'; i: number } | { type: 'sling'; side: number } | { type: 'flip'; side: number } | { type: 'wall'; speed: number }
   | { type: 'rollover'; i: number } | { type: 'lanes'; mult: number } | { type: 'target'; i: number } | { type: 'targets' }
-  | { type: 'launch'; power: number } | { type: 'save' } | { type: 'drain'; left: number } | { type: 'over' };
+  | { type: 'launch'; power: number } | { type: 'save' } | { type: 'drain'; left: number } | { type: 'over' }
+  | { type: 'act'; i: number; reward: Act['reward'] } | { type: 'ballIn' } | { type: 'ballOut' } | { type: 'finaleEnd' };
 
 const v = (x: number, y: number): Vec => ({ x, y });
 function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: number): Seg[] {
@@ -67,7 +81,13 @@ export class Table {
   walls: Seg[]; slings: Seg[]; targets: Seg[]; bumpers: Bumper[]; rollovers: Rollover[]; flippers: Flipper[];
   targetHit = [false, false, false];
   gate: Seg = { a: v(LANE_X, 205), b: v(382, 175), kind: 'gate' };   // closes the lane once the ball is out
-  ball = { x: 367, y: 640, vx: 0, vy: 0 };
+  ball: Ball = { x: 367, y: 640, vx: 0, vy: 0 };
+  extras: Ball[] = [];  // the other balls during multiball; losing one of several costs nothing
+  private queue: number[] = [];   // seconds until each waiting ball drops in
+  graceLeft = 0;        // multiball: balls lost this early drop straight back in
+  act = 0;              // which act is on; past 3 the show runs again, a bit longer
+  bumps = 0;            // bumper hits in this act
+  finaleLeft = 0;
   inLane = true;
   charge = 0;           // plunger pull, 0..1
   charging = false;
@@ -79,7 +99,6 @@ export class Table {
   saveUsed = false;     // the ball saver gives each ball one free relaunch
   over = false;
   time = 0;
-  stuckFor = 0;
   events: Event[] = [];
   constructor() {
     const t = buildTable();
@@ -87,6 +106,25 @@ export class Table {
     this.resetBall();
   }
   resetBall() { this.ball = { x: 367, y: 640, vx: 0, vy: 0 }; this.inLane = true; this.charge = 0; this.charging = false; }
+  /** The act on now, with how far along it is. */
+  get show() {
+    const a = ACTS[this.act % ACTS.length], need = a.goal === 'bumpers' ? a.need + 6 * Math.floor(this.act / ACTS.length) : a.need;
+    const done = a.goal === 'bumpers' ? this.bumps : a.goal === 'targets' ? this.targetHit.filter(Boolean).length : this.rollovers.filter(r => r.lit).length;
+    return { ...a, n: this.act % ACTS.length, need, done: Math.min(done, need) };
+  }
+  get ballsInPlay() { return 1 + this.extras.length + this.queue.length; }
+  private progress(goal: Act['goal'], finished: boolean) {
+    const a = this.show;
+    if (a.goal !== goal || !finished) return;
+    this.add(ACT_BONUS); this.events.push({ type: 'act', i: a.n, reward: a.reward });
+    this.act++; this.bumps = 0;
+    if (a.reward === 'save') { this.saveLeft = Math.max(this.saveLeft, 12); return; }
+    const want = a.reward === 'finale' ? 3 : 2;
+    for (let i = 0, n = want - this.ballsInPlay; i < n; i++) this.queue.push(0.6 + i * 0.9);
+    this.graceLeft = 10;
+    if (a.reward === 'finale') this.finaleLeft = FINALE_TIME;
+  }
+  private dropIn(): Ball { this.events.push({ type: 'ballIn' }); return { x: 90 + Math.random() * 30, y: 130, vx: 60 + Math.random() * 60, vy: 0 }; }
   flip(side: -1 | 1, on: boolean) {
     const f = this.flippers[side < 0 ? 0 : 1];
     if (on && !f.pressed && !this.over) {
@@ -121,18 +159,32 @@ export class Table {
     this.saveLeft = Math.max(0, this.saveLeft - dt);
     for (const b of this.bumpers) b.flash = Math.max(0, b.flash - dt);
     for (const r of this.rollovers) r.flash = Math.max(0, r.flash - dt);
+    this.graceLeft = Math.max(0, this.graceLeft - dt);
+    if (this.finaleLeft > 0) { this.finaleLeft = Math.max(0, this.finaleLeft - dt); if (!this.finaleLeft) this.events.push({ type: 'finaleEnd' }); }
+    if (this.queue.length) { this.queue = this.queue.map(t => t - dt); if (this.queue[0] <= 0) { this.queue.shift(); this.extras.push(this.dropIn()); } }
     const h = dt / SUB;
     for (let i = 0; i < SUB; i++) this.sub(h);
     // a ball resting on the plunger sits still
     if (this.inLane && this.ball.y > 640) { this.ball.y = 640; this.ball.vy = Math.min(0, this.ball.vy); this.ball.vx = 0; this.ball.x = 367; }
     // stuck somewhere? give it a gentle nudge
-    const sp = Math.hypot(this.ball.vx, this.ball.vy);
-    const onFlipper = this.flippers.some(f => f.pressed && Math.hypot(this.ball.x - f.px, this.ball.y - f.py) < f.len + 20);
-    if (!this.inLane && sp < 15 && !onFlipper) { this.stuckFor += dt; if (this.stuckFor > 2.5) { this.ball.vy -= 300; this.ball.vx += (Math.random() - 0.5) * 200; this.stuckFor = 0; } }
-    else this.stuckFor = 0;
+    for (const b of this.inLane ? this.extras : [this.ball, ...this.extras]) {
+      const held = this.flippers.some(f => f.pressed && Math.hypot(b.x - f.px, b.y - f.py) < f.len + 20);
+      b.stuck = Math.hypot(b.vx, b.vy) < 15 && !held ? (b.stuck ?? 0) + dt : 0;
+      if (b.stuck > 2.5) { b.vy -= 300; b.vx += (Math.random() - 0.5) * 200; b.stuck = 0; }
+    }
     // drain
-    if (this.ball.y > H + 30) this.drain();
+    this.extras = this.extras.filter(b => b.y <= H + 30 || this.lost());
+    if (this.ball.y > H + 30) {
+      if (!this.extras.length && !this.queue.length) this.drain();
+      else {
+        // others are still in play: one of them carries on as the main ball
+        this.lost(); this.ball = this.extras.shift() ?? (this.queue.shift(), this.dropIn());
+      }
+    }
   }
+
+  /** A multiball ball went down the drain: early on it comes back, later it's just gone. */
+  private lost() { if (this.graceLeft > 0) this.queue.push(0.7); else this.events.push({ type: 'ballOut' }); return false; }
 
   private sub(h: number) {
     for (const f of this.flippers) {
@@ -141,6 +193,22 @@ export class Table {
       const stepA = Math.sign(d) * Math.min(Math.abs(d), speed * h);
       f.a += stepA; f.w = (f.a - prev) / h;
     }
+    this.move(h);
+    if (!this.extras.length) return;
+    const main = this.ball, lane = this.inLane; this.inLane = false;
+    for (const e of this.extras) { this.ball = e; this.move(h); }
+    this.ball = main; this.inLane = lane;
+    // balls knock each other
+    const all = [main, ...this.extras];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const p = all[i], q = all[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+      if (d >= BALL_R * 2 || d === 0) continue;
+      const nx = dx / d, ny = dy / d, push = BALL_R - d / 2, k = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
+      p.x -= nx * push; p.y -= ny * push; q.x += nx * push; q.y += ny * push;
+      if (k > 0) { p.vx -= k * nx; p.vy -= k * ny; q.vx += k * nx; q.vy += k * ny; }
+    }
+  }
+  private move(h: number) {
     const b = this.ball;
     b.vy += G * h;
     const sp = Math.hypot(b.vx, b.vy);
@@ -159,7 +227,7 @@ export class Table {
         const vn = b.vx * nx + b.vy * ny;
         const out = Math.max(bp.r > 20 ? 520 : 380, -vn * 0.9);
         b.vx += (out - vn) * nx; b.vy += (out - vn) * ny;
-        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(bp.pts); this.events.push({ type: 'bumper', i }); }
+        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(bp.pts); this.events.push({ type: 'bumper', i }); this.bumps++; this.progress('bumpers', this.bumps >= this.show.need); }
       }
     }
     for (const f of this.flippers) this.hitFlipper(f);
@@ -174,6 +242,7 @@ export class Table {
           for (const q of this.rollovers) q.lit = false;
           this.add(2000);
           this.events.push({ type: 'lanes', mult: this.mult });
+          this.progress('stars', true);
         }
       }
     }
@@ -202,6 +271,7 @@ export class Table {
       if (this.targetHit.every(Boolean)) {
         this.targetHit = [false, false, false]; this.add(5000); this.saveLeft = Math.max(this.saveLeft, 6);
         this.events.push({ type: 'targets' });
+        this.progress('targets', true);
       }
     } else if (-vn > 250) this.events.push({ type: 'wall', speed: -vn });
   }
@@ -223,7 +293,7 @@ export class Table {
     const e = 0.35;
     b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
   }
-  private add(p: number) { this.score += p * this.mult; }
+  private add(p: number) { this.score += p * this.mult * (this.finaleLeft > 0 ? 2 : 1); }
   private drain() {
     if (this.saveLeft > 0) { this.saveLeft = 0; this.saveUsed = true; this.resetBall(); this.events.push({ type: 'save' }); return; }
     this.ballsLeft--;

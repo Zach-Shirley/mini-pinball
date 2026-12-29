@@ -1,6 +1,6 @@
 # Mini Pinball
 
-**Status: Finished (v1.1, December 2026).** Playable on desktop and phones, installable, plays offline.
+**Status: Finished (v1.2, December 2026).** Playable on desktop and phones, installable, plays offline.
 
 A small carnival-night pinball table. Pull the plunger, then keep the ball alive with two flippers. Three star bumpers, two little pop posts, two slingshots, three star lanes that raise your multiplier, and three targets that pay a bonus. Three balls, and your high score is saved.
 
@@ -13,6 +13,8 @@ A small carnival-night pinball table. Pull the plunger, then keep the ball alive
 - **Launch:** hold Space or ↓ (or hold the screen) to pull the plunger back, then let go. A longer pull shoots harder; a quick tap does nothing.
 - **Flippers:** ←, A or Z for the left flipper; →, D or L for the right. On a phone, hold the left or right half of the screen.
 - Bumpers score 100 and slingshots 30. Rolling through all three star lanes at the top raises the multiplier, up to ×5, and pays 2,000. Each flipper press shifts the lit stars sideways, so you can line up the dark one. Lit stars and the multiplier carry over to your next ball.
+- The show: four acts, painted in the middle of the table with what to aim for lit up. Pop 8 bumpers (wins a ball saver), hit the three targets (a second ball), light the three stars (a ball saver), then 15 more bumpers for the grand finale: three balls and 20 seconds of double points. Each act pays 1,000, and progress carries over between balls. After the finale the show starts again, a little longer.
+- With more than one ball in play, losing one costs nothing. A ball lost in the first 10 seconds of a multiball drops straight back in.
 - Hitting all three orange targets on the left wall pays 5,000 and turns on the ball saver.
 - For 8 seconds after each launch the ball saver gives back a drained ball, once per ball. You get 3 balls per game.
 - P or Esc pauses. Enter plays again from the end screen.
@@ -47,6 +49,8 @@ Vite and TypeScript with no runtime dependencies, drawn on a 2D canvas. `src/eng
   - a simple flipper bot keeps balls alive for minutes and scores;
   - a quick tap on the plunger doesn't launch, and a weak pull never leaves the ball stuck;
   - flipper presses shift the lit stars, and stars and multiplier carry to the next ball.
+- `tests/show.test.ts` (6 more tests): each act's reward, losing one of several balls, the finale's double points, and three fast balls never leaving the table.
+- v1.2 balance, 30 scripted games each on the old and new rules: a player who misses 3 in 10 flips had a middle score of about 27,600 before and 56,700 now (57 and 74 seconds a game); one who misses over half had 11,300 and 14,400 (38 and 44 seconds).
 - Engine checks while building: a game with no flipping ends in about 15 seconds, and random flipper mashing doesn't last much longer, so it takes real play to score.
 - Headless Chromium (Playwright): how-to, menu, launch and flippers at 1280×720 with the keyboard and at 390×844 and 844×390 with touch; a minute of play driven by real key presses; game over with the high score saved; Enter plays again; Esc pauses; the service worker registers. No console errors.
 - Haiku play-test on the live site (keyboard, phone touch in portrait and landscape). It found no crashes and no ball passing through walls or flippers. It did find that a quick tap launched a waiting ball, that the multiplier was almost never reached, that short and medium pulls launched the same, and that Enter also pulled the plunger. v1.1 fixes these: a minimum pull, lane-change stars that carry over between balls, a wider launch range, and Enter removed from the launch keys. It also moves the launch hint off the flippers and clears up the ball-saver wording. While re-checking, a bot found a spot where the ball could rest between the left rail and the flipper pivot. The rails now end on top of the flippers. In 12 bot games afterwards the ball never sat still for more than a second, and most games reached ×2 or better.
@@ -54,7 +58,7 @@ Vite and TypeScript with no runtime dependencies, drawn on a 2D canvas. `src/eng
 
 ## Known limitations
 
-- One table layout. No multiball, tilt or nudge controls.
+- One table layout. No tilt or nudge controls.
 - In phone landscape the table is small, because it is a tall table.
 - High scores are stored per device (localStorage).
 
