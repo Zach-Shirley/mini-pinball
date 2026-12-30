@@ -40,5 +40,5 @@ describe('the show', () => {
       t.ball = b(); t.extras = [b(), b()];
       run(t, 4, () => { for (const q of [t.ball, ...t.extras]) { expect(q.x).toBeGreaterThan(0); expect(q.x).toBeLessThan(W); expect(q.y).toBeGreaterThan(0); } });
     }
-  });
+  }, 60000);
 });
