@@ -97,8 +97,8 @@ function drawTable() {
     if (part > 0) { g.fillStyle = fin ? '#ff4f8a' : '#ffcc3a'; g.beginPath(); g.roundRect(X(131), Y(482), Math.max(9, 110 * part) * S, 9 * S, 5 * S); g.fill(); }
     g.fillStyle = '#7dffb0'; g.font = `800 ${12 * S}px ui-rounded, system-ui, sans-serif`;
     g.fillText(fin ? '' : `wins ${table.prizeNight ? 'a prize and ' : ''}${a.reward === 'save' ? 'a ball saver' : a.reward === 'two' ? 'a second ball' : 'the grand finale'}`, mid, Y(507));
-    const notes = [big && !fin ? `${table.ballsInPlay} balls!` : '', table.picks ? `🎁 ${table.picks} to pick next launch` : ''].filter(Boolean).join('  ');
-    if (notes) { g.fillStyle = '#ffcc3a'; g.fillText(notes, mid, Y(527)); }
+    const notes = table.picks ? `🎁 ×${table.picks} next launch` : big && !fin ? `${table.ballsInPlay} balls!` : '';
+    if (notes) { g.fillStyle = '#ffcc3a'; g.font = `900 ${15 * S}px ui-rounded, system-ui, sans-serif`; g.fillText(notes, mid, Y(527)); }
   }
   // ball save light
   const saving = table.saveLeft > 0 && (table.saveLeft > 2 || Math.sin(clock * 20) > 0);
@@ -301,7 +301,7 @@ function banner(text: string) { const b = $('banner'); b.textContent = text; b.c
 
 // ---------- the prize booth ----------
 let pickAt = 0;
-const chips = () => PRIZES.filter(p => table.prizes[p.id]).map(p => `<span title="${p.name}">${p.icon}${table.prizes[p.id]! > 1 ? `<b>×${table.prizes[p.id]}</b>` : ''}</span>`).join('');
+const chips = () => PRIZES.filter(p => table.prizes[p.id]).map(p => `<span>${p.icon} ${p.name}${table.prizes[p.id]! > 1 ? ` <b>×${table.prizes[p.id]}</b>` : ''}</span>`).join('');
 function openBooth() {
   state = 'pick'; $('hint').hidden = true; keys.clear(); holds.clear(); table.flip(-1, false); table.flip(1, false);
   $('booth-title').textContent = table.picks > 1 ? `Pick a prize (${table.picks} to go)` : 'Pick a prize';
