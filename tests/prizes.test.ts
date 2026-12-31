@@ -20,6 +20,10 @@ describe('Prize Night', () => {
     const t = new Table(true); give(t, 'twin', 'targets', 'flippers', 'flippers');
     for (let i = 0; i < 200; i++) { t.picks = 1; t.offer = []; expect(t.choosing).toBe(true); for (const id of ['twin', 'targets', 'flippers'] as const) expect(t.offer).not.toContain(id); }
   });
+  it('once every prize is on the table, the game goes on without an empty booth', () => {
+    const t = new Table(true); for (const p of PRIZES) for (let i = 0; i < p.max; i++) give(t, p.id);
+    t.picks = 2; t.offer = []; expect(t.choosing).toBe(false); expect(t.picks).toBe(0);
+  });
   it('the ball still fits through the gap with the longest flippers', () => {
     const t = new Table(true); give(t, 'flippers', 'flippers');
     const [l, r] = t.flippers, gap = (r.px + Math.cos(r.a) * r.len) - (l.px + Math.cos(l.a) * l.len) - 10;   // the tips are 5 wide each

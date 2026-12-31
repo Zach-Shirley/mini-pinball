@@ -142,6 +142,7 @@ export class Table {
     if (!this.offer.length) {
       const pool = PRIZES.filter(p => this.has(p.id) < p.max);
       while (this.offer.length < 3 && pool.length) this.offer.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+      if (!this.offer.length) { this.picks = 0; return false; }   // every prize is already on the table
     }
     return true;
   }
