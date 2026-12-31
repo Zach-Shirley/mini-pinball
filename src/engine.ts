@@ -22,6 +22,21 @@ export const ACTS: Act[] = [
 ];
 export const ACT_BONUS = 1000;
 
+/** Prize Night: every act you finish and every ball you lose wins a prize, picked from three while the ball waits on the plunger. */
+export type PrizeId = 'flippers' | 'post' | 'bumpers' | 'saver' | 'twin' | 'stars' | 'ball' | 'targets';
+export interface Prize { id: PrizeId; icon: string; name: string; text: string; max: number }
+export const PRIZES: Prize[] = [
+  { id: 'flippers', icon: '<svg viewBox="0 0 40 40"><path d="M5 14 18 26M35 14 22 26" stroke="#ffcc3a" stroke-width="7" stroke-linecap="round"/><circle cx="5" cy="14" r="2.5" fill="#ff4f8a"/><circle cx="35" cy="14" r="2.5" fill="#ff4f8a"/></svg>', name: 'Longer flippers', text: 'A smaller gap to fall through', max: 2 },
+  { id: 'post', icon: '🌀', name: 'Spring post', text: 'Bounces 3 balls back from the gap', max: 9 },
+  { id: 'bumpers', icon: '💥', name: 'Hot bumpers', text: 'Bumpers are worth +100 more', max: 4 },
+  { id: 'saver', icon: '🛟', name: 'Long saver', text: 'The ball saver lasts 10 seconds more', max: 2 },
+  { id: 'twin', icon: '👯', name: 'Twin launch', text: 'Every launch sends in a second ball', max: 1 },
+  { id: 'stars', icon: '⭐', name: 'Star power', text: 'Multiplier up by 1 now, and it can go higher', max: 5 },
+  { id: 'ball', icon: '⚪', name: 'Extra ball', text: 'One more ball to play', max: 2 },
+  { id: 'targets', icon: '🎯', name: 'Big targets', text: 'Wall targets are bigger and pay double', max: 1 },
+];
+export const POST = { x: 186, y: 640, r: 8, uses: 3 };
+
 export interface Ball { x: number; y: number; vx: number; vy: number; stuck?: number }
 export interface Vec { x: number; y: number }
 export interface Seg { a: Vec; b: Vec; kick?: number; kind?: 'wall' | 'sling' | 'target' | 'gate'; id?: number }
@@ -32,7 +47,7 @@ export type Event =
   | { type: 'bumper'; i: number } | { type: 'sling'; side: number } | { type: 'flip'; side: number } | { type: 'wall'; speed: number }
   | { type: 'rollover'; i: number } | { type: 'lanes'; mult: number } | { type: 'target'; i: number } | { type: 'targets' }
   | { type: 'launch'; power: number } | { type: 'save' } | { type: 'drain'; left: number } | { type: 'over' }
-  | { type: 'act'; i: number; reward: Act['reward'] } | { type: 'ballIn' } | { type: 'ballOut' } | { type: 'finaleEnd' };
+  | { type: 'act'; i: number; reward: Act['reward'] } | { type: 'ballIn' } | { type: 'ballOut' } | { type: 'finaleEnd' } | { type: 'post'; left: number };
 
 const v = (x: number, y: number): Vec => ({ x, y });
 function arc(cx: number, cy: number, r: number, a0: number, a1: number, n: number): Seg[] {
@@ -100,7 +115,11 @@ export class Table {
   over = false;
   time = 0;
   events: Event[] = [];
-  constructor() {
+  picks = 0;            // prizes won and not picked yet
+  prizes: Partial<Record<PrizeId, number>> = {};
+  offer: PrizeId[] = [];
+  postLeft = 0;         // bounces left in the spring post
+  constructor(public prizeNight = false) {
     const t = buildTable();
     this.walls = t.walls; this.slings = t.slings; this.targets = t.targets; this.bumpers = t.bumpers; this.rollovers = t.rollovers; this.flippers = t.flippers;
     this.resetBall();
@@ -112,12 +131,36 @@ export class Table {
     const done = a.goal === 'bumpers' ? this.bumps : a.goal === 'targets' ? this.targetHit.filter(Boolean).length : this.rollovers.filter(r => r.lit).length;
     return { ...a, n: this.act % ACTS.length, need, done: Math.min(done, need) };
   }
+  private has(id: PrizeId) { return this.prizes[id] ?? 0; }
+  /** Prize Night: each full show moves on to the next night, and the table gets steeper. */
+  get night() { return 1 + Math.floor(this.act / ACTS.length); }
+  private get pull() { return G * (this.prizeNight && !this.inLane ? 1 + 0.16 * Math.min(6, this.night - 1) : 1); }
+  get maxMult() { return 5 + this.has('stars'); }
+  /** Time to pick: a prize is waiting and so is the ball. */
+  get choosing() {
+    if (!this.picks || !this.inLane || this.over || this.charging || this.ball.y < 630) return false;
+    if (!this.offer.length) {
+      const pool = PRIZES.filter(p => this.has(p.id) < p.max);
+      while (this.offer.length < 3 && pool.length) this.offer.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+    }
+    return true;
+  }
+  take(id: PrizeId) {
+    if (!this.picks || !this.offer.includes(id)) return false;
+    this.picks--; this.offer = []; this.prizes[id] = this.has(id) + 1;
+    if (id === 'flippers') for (const f of this.flippers) f.len += 3;
+    if (id === 'post') this.postLeft += POST.uses;
+    if (id === 'stars') this.mult++;
+    if (id === 'ball') this.ballsLeft++;
+    if (id === 'targets') for (const t of this.targets) { t.a.y -= 5; t.b.y += 5; }
+    return true;
+  }
   get ballsInPlay() { return 1 + this.extras.length + this.queue.length; }
   private progress(goal: Act['goal'], finished: boolean) {
     const a = this.show;
     if (a.goal !== goal || !finished) return;
     this.add(ACT_BONUS); this.events.push({ type: 'act', i: a.n, reward: a.reward });
-    this.act++; this.bumps = 0;
+    this.act++; this.bumps = 0; if (this.prizeNight) this.picks++;
     if (a.reward === 'save') { this.saveLeft = Math.max(this.saveLeft, 12); return; }
     const want = a.reward === 'finale' ? 3 : 2;
     for (let i = 0, n = want - this.ballsInPlay; i < n; i++) this.queue.push(0.6 + i * 0.9);
@@ -148,7 +191,8 @@ export class Table {
     if (!this.inLane || this.ball.y < 600) return;
     this.ball.vy = -(760 + 820 * Math.min(1, power)); this.ball.vx = 0;
     this.charging = false; this.charge = 0;
-    if (!this.saveUsed) this.saveLeft = SAVE_TIME;
+    if (!this.saveUsed) this.saveLeft = SAVE_TIME + 10 * this.has('saver');
+    if (this.has('twin')) { this.queue.push(2.5); this.graceLeft = Math.max(this.graceLeft, 6); }
     this.events.push({ type: 'launch', power });
   }
 
@@ -210,7 +254,7 @@ export class Table {
   }
   private move(h: number) {
     const b = this.ball;
-    b.vy += G * h;
+    b.vy += this.pull * h;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp > MAX_V) { b.vx *= MAX_V / sp; b.vy *= MAX_V / sp; }
     b.x += b.vx * h; b.y += b.vy * h;
@@ -227,10 +271,14 @@ export class Table {
         const vn = b.vx * nx + b.vy * ny;
         const out = Math.max(bp.r > 20 ? 520 : 380, -vn * 0.9);
         b.vx += (out - vn) * nx; b.vy += (out - vn) * ny;
-        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(bp.pts); this.events.push({ type: 'bumper', i }); this.bumps++; this.progress('bumpers', this.bumps >= this.show.need); }
+        if (bp.flash < 0.05) { bp.flash = 0.18; this.add(this.bumperPts(i)); this.events.push({ type: 'bumper', i }); this.bumps++; this.progress('bumpers', this.bumps >= this.show.need); }
       }
     }
     for (const f of this.flippers) this.hitFlipper(f);
+    if (this.postLeft > 0 && Math.hypot(b.x - POST.x, b.y - POST.y) < POST.r + BALL_R && b.vy > 0) {
+      this.postLeft--; b.y = POST.y - POST.r - BALL_R; b.vy = -760; b.vx = (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 90);
+      this.events.push({ type: 'post', left: this.postLeft });
+    }
     for (let i = 0; i < this.rollovers.length; i++) {
       const r = this.rollovers[i];
       if (Math.hypot(b.x - r.x, b.y - r.y) < 18 && r.flash === 0) {
@@ -238,7 +286,7 @@ export class Table {
         if (!r.lit) { r.lit = true; this.add(500); this.events.push({ type: 'rollover', i }); }
         else this.add(50);
         if (this.rollovers.every(q => q.lit)) {
-          this.mult = Math.min(5, this.mult + 1);
+          this.mult = Math.min(this.maxMult, this.mult + 1);
           for (const q of this.rollovers) q.lit = false;
           this.add(2000);
           this.events.push({ type: 'lanes', mult: this.mult });
@@ -247,6 +295,8 @@ export class Table {
       }
     }
   }
+  bumperPts(i: number) { return this.bumpers[i].pts + 100 * this.has('bumpers'); }
+  get targetPts() { return 750 * (1 + this.has('targets')); }
   private hitSeg(s: Seg) {
     const b = this.ball;
     const ax = s.a.x, ay = s.a.y, ex = s.b.x - ax, ey = s.b.y - ay, len2 = ex * ex + ey * ey;
@@ -267,9 +317,9 @@ export class Table {
       this.add(30); this.events.push({ type: 'sling', side: s.id! });
     } else if (s.kind === 'target' && -vn > 40) {
       const i = s.id!;
-      if (!this.targetHit[i]) { this.targetHit[i] = true; this.add(750); this.events.push({ type: 'target', i }); }
+      if (!this.targetHit[i]) { this.targetHit[i] = true; this.add(this.targetPts); this.events.push({ type: 'target', i }); }
       if (this.targetHit.every(Boolean)) {
-        this.targetHit = [false, false, false]; this.add(5000); this.saveLeft = Math.max(this.saveLeft, 6);
+        this.targetHit = [false, false, false]; this.add(5000 * (1 + this.has('targets'))); this.saveLeft = Math.max(this.saveLeft, 6);
         this.events.push({ type: 'targets' });
         this.progress('targets', true);
       }
@@ -299,6 +349,7 @@ export class Table {
     this.ballsLeft--;
     this.events.push({ type: 'drain', left: this.ballsLeft });
     if (this.ballsLeft <= 0) { this.over = true; this.events.push({ type: 'over' }); return; }
+    if (this.prizeNight) this.picks++;
     this.ballNo++; this.saveUsed = false;   // lit stars and the multiplier carry over to the next ball
     this.resetBall();
   }

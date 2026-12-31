@@ -1,5 +1,5 @@
 import './style.css';
-import { ACTS, FINALE_TIME, Table, W as TW, H as TH, BALL_R, LANE_X, type Event } from './engine';
+import { ACTS, FINALE_TIME, POST, PRIZES, Table, W as TW, H as TH, BALL_R, LANE_X, type Event } from './engine';
 import { getPrefs, setMusic, setPlaying, setSfx, sfx, unlock } from './audio';
 import { HeldKeys, LEFT, PLUNGE, RIGHT } from './keys';
 import { saved } from './storage';
@@ -10,13 +10,17 @@ const g = cv.getContext('2d')!;
 const best = {
   get score() { return Number(saved.getItem('mini-pinball.best') || 0); },
   set score(v: number) { saved.setItem('mini-pinball.best', String(v)); },
+  get prize() { return Number(saved.getItem('mini-pinball.prizeBest') || 0); },
+  set prize(v: number) { saved.setItem('mini-pinball.prizeBest', String(v)); },
+  get night() { return Number(saved.getItem('mini-pinball.bestNight') || 0); },
+  set night(v: number) { saved.setItem('mini-pinball.bestNight', String(v)); },
   get games() { return Number(saved.getItem('mini-pinball.games') || 0); },
   set games(v: number) { saved.setItem('mini-pinball.games', String(v)); },
 };
 
 let table = new Table();
 let demo = true;               // the menu plays itself behind the panel
-let state: 'menu' | 'play' | 'paused' | 'over' = 'menu';
+let state: 'menu' | 'play' | 'pick' | 'paused' | 'over' = 'menu';
 let last = performance.now(), acc = 0, clock = 0;
 let shake = 0;
 const pops: { x: number; y: number; text: string; t: number; color: string }[] = [];
@@ -72,7 +76,7 @@ function drawTable() {
   // plunger lane floor
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(X(LANE_X), Y(150), (382 - LANE_X) * S, TH * S);
   // multiplier lights
-  const labels = ['×2', '×3', '×4', '×5'];
+  const over = Math.max(0, table.mult - 5), labels = [2, 3, 4, 5].map(n => `×${n + over}`);
   g.font = `900 ${13 * S}px ui-rounded, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   labels.forEach((l, i) => {
     const lit = table.mult >= i + 2, x = X(126 + i * 40), y = Y(410);
@@ -85,15 +89,16 @@ function drawTable() {
   if (state !== 'menu') {
     const a = table.show, fin = table.finaleLeft > 0, mid = X(186), big = fin || table.ballsInPlay > 1;
     g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = `800 ${11 * S}px ui-rounded, system-ui, sans-serif`;
-    g.fillText(fin ? 'GRAND FINALE' : `ACT ${a.n + 1} OF ${ACTS.length}`, mid, Y(446));
+    g.fillText(fin ? 'GRAND FINALE' : table.prizeNight ? `NIGHT ${table.night} · ACT ${a.n + 1}` : `ACT ${a.n + 1} OF ${ACTS.length}`, mid, Y(446));
     g.fillStyle = fin && Math.sin(clock * 10) > 0 ? '#ffcc3a' : '#fff'; g.font = `900 ${17 * S}px ui-rounded, system-ui, sans-serif`;
     g.fillText(fin ? 'Double points!' : a.name, mid, Y(467));
     const part = fin ? table.finaleLeft / FINALE_TIME : a.done / a.need;
     g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.roundRect(X(131), Y(482), 110 * S, 9 * S, 5 * S); g.fill();
     if (part > 0) { g.fillStyle = fin ? '#ff4f8a' : '#ffcc3a'; g.beginPath(); g.roundRect(X(131), Y(482), Math.max(9, 110 * part) * S, 9 * S, 5 * S); g.fill(); }
     g.fillStyle = '#7dffb0'; g.font = `800 ${12 * S}px ui-rounded, system-ui, sans-serif`;
-    g.fillText(fin ? '' : a.reward === 'save' ? 'wins a ball saver' : a.reward === 'two' ? 'wins a second ball' : 'wins the grand finale', mid, Y(507));
-    if (big && !fin) { g.fillStyle = '#ffcc3a'; g.fillText(`${table.ballsInPlay} balls!`, mid, Y(527)); }
+    g.fillText(fin ? '' : `wins ${table.prizeNight ? 'a prize and ' : ''}${a.reward === 'save' ? 'a ball saver' : a.reward === 'two' ? 'a second ball' : 'the grand finale'}`, mid, Y(507));
+    const notes = [big && !fin ? `${table.ballsInPlay} balls!` : '', table.picks ? `🎁 ${table.picks} to pick next launch` : ''].filter(Boolean).join('  ');
+    if (notes) { g.fillStyle = '#ffcc3a'; g.fillText(notes, mid, Y(527)); }
   }
   // ball save light
   const saving = table.saveLeft > 0 && (table.saveLeft > 2 || Math.sin(clock * 20) > 0);
@@ -172,6 +177,13 @@ function drawTable() {
     g.closePath(); g.fill();
     g.fillStyle = '#ff4f8a'; g.beginPath(); g.arc(X(fl.px), Y(fl.py), 3.5 * S, 0, 7); g.fill();
   }
+  // the spring post, with a pip for each bounce it has left
+  if (table.postLeft > 0) {
+    g.fillStyle = '#7dffb0'; g.shadowColor = '#7dffb0'; g.shadowBlur = 12 * S;
+    g.beginPath(); g.arc(X(POST.x), Y(POST.y), POST.r * S, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = '#05301a'; g.font = `900 ${11 * S}px ui-rounded, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(table.postLeft), X(POST.x), Y(POST.y) + 1);
+  }
   // ball
   for (const b of [table.ball, ...table.extras]) {
     const bg = g.createRadialGradient(X(b.x - 3), Y(b.y - 3), 1, X(b.x), Y(b.y), BALL_R * S);
@@ -213,6 +225,7 @@ function frame(now: number) {
       acc -= STEP;
     }
     handle(table.drainEvents());
+    if (state === 'play' && table.choosing) openBooth();
   }
   shake = Math.max(0, shake - dt * 3);
   slingFlash[0] = Math.max(0, slingFlash[0] - dt); slingFlash[1] = Math.max(0, slingFlash[1] - dt);
@@ -238,14 +251,14 @@ function handle(events: Event[]) {
   const quiet = demo;
   for (const e of events) {
     switch (e.type) {
-      case 'bumper': { const bp = table.bumpers[e.i]; if (!quiet) sfx('bumper', e.i); pop(bp.x, bp.y - 30, `+${bp.pts * table.mult}`, '#fff'); break; }
+      case 'bumper': { const bp = table.bumpers[e.i]; if (!quiet) sfx('bumper', e.i); pop(bp.x, bp.y - 30, `+${table.bumperPts(e.i) * table.mult}`, '#fff'); break; }
       case 'sling': slingFlash[e.side] = 0.12; if (!quiet) sfx('sling'); break;
       case 'flip': if (!quiet && !table.inLane) flips++; if (!quiet) sfx('flip', e.side); break;
       case 'wall': if (!quiet) sfx('wall', e.speed); break;
       case 'rollover': { const r = table.rollovers[e.i]; if (!quiet) sfx('rollover', e.i); pop(r.x, r.y + 18, '★', '#ffcc3a'); break; }
       case 'lanes': if (!quiet) { sfx('lanes'); if (!events.some(x => x.type === 'act')) banner(`Stars lit! ×${e.mult}`); } break;
-      case 'target': { const s = table.targets[e.i]; if (!quiet) sfx('target', e.i); pop(50, (s.a.y + s.b.y) / 2, `+${750 * table.mult}`, '#7dffb0'); break; }
-      case 'targets': if (!quiet) { sfx('targets'); if (!events.some(x => x.type === 'act')) banner('Targets! +5,000'); } break;
+      case 'target': { const s = table.targets[e.i]; if (!quiet) sfx('target', e.i); pop(50, (s.a.y + s.b.y) / 2, `+${table.targetPts * table.mult}`, '#7dffb0'); break; }
+      case 'targets': if (!quiet) { sfx('targets'); if (!events.some(x => x.type === 'act')) banner(`Targets! +${table.prizes.targets ? '10,000' : '5,000'}`); } break;
       case 'launch': if (!quiet) sfx('launch'); break;
       case 'act': if (!quiet) {
         sfx('lanes'); shake = 0.3;
@@ -254,7 +267,8 @@ function handle(events: Event[]) {
       } break;
       case 'ballIn': if (!quiet) sfx('ball'); break;
       case 'ballOut': if (!quiet) { sfx('drain'); shake = 0.25; } break;
-      case 'finaleEnd': if (!quiet) banner('What a show!'); break;
+      case 'finaleEnd': if (!quiet) banner(table.prizeNight ? `Night ${table.night}! Steeper table` : 'What a show!'); break;
+      case 'post': if (!quiet) { sfx('save'); pop(POST.x, POST.y - 22, 'Boing!', '#7dffb0'); } break;
       case 'save': if (!quiet) { sfx('save'); banner('Ball saved!'); } break;
       case 'drain': if (!quiet) { sfx('drain'); shake = 0.6; if (e.left > 0) { banner(e.left === 1 ? 'Last ball!' : `Ball ${table.ballNo}`); setTimeout(() => state === 'play' && sfx('ball'), 600); } } break;
       case 'over': if (!quiet) gameOver(); break;
@@ -279,14 +293,35 @@ function pop(x: number, y: number, text: string, color: string) { pops.push({ x,
 function hud() {
   $('score').textContent = table.score.toLocaleString();
   $('mult').textContent = `×${table.mult}`;
-  $('balls').textContent = `${table.ballNo} of 3`;
+  $('balls').textContent = `${table.ballNo} of ${table.ballNo + table.ballsLeft - 1}`;
   const a = table.show, act = table.finaleLeft > 0 ? '<b>Double points!</b>' : `${a.name} <b>${a.done}/${a.need}</b>`;
   if ($('h-act').innerHTML !== act) $('h-act').innerHTML = act;
 }
 function banner(text: string) { const b = $('banner'); b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
-function start() {
-  table = new Table(); demo = false; pops.length = 0; flips = 0; showT = 0;
+// ---------- the prize booth ----------
+let pickAt = 0;
+const chips = () => PRIZES.filter(p => table.prizes[p.id]).map(p => `<span title="${p.name}">${p.icon}${table.prizes[p.id]! > 1 ? `<b>×${table.prizes[p.id]}</b>` : ''}</span>`).join('');
+function openBooth() {
+  state = 'pick'; $('hint').hidden = true; keys.clear(); holds.clear(); table.flip(-1, false); table.flip(1, false);
+  $('booth-title').textContent = table.picks > 1 ? `Pick a prize (${table.picks} to go)` : 'Pick a prize';
+  $('offer').innerHTML = table.offer.map((id, i) => { const p = PRIZES.find(q => q.id === id)!, n = table.prizes[id] ?? 0; return `<button class="prize" type="button" data-id="${id}"><i>${p.icon}</i><b>${p.name}</b><span>${p.text}</span><em>${n ? `You have ${n}` : ''}</em><kbd>${i + 1}</kbd></button>`; }).join('');
+  $('owned').innerHTML = chips();
+  sfx('targets'); show('booth'); (document.activeElement as HTMLElement | null)?.blur();
+  pickAt = performance.now();   // a flipper press still on its way down shouldn't pick for you
+}
+function pick(i: number) {
+  const id = table.offer[i];
+  if (state !== 'pick' || !id || performance.now() - pickAt < 350 || !table.take(id)) return;
+  sfx('lanes');
+  if (table.choosing) return openBooth();
+  state = 'play'; hideAll(); last = performance.now(); acc = 0; hud();
+  banner(PRIZES.find(p => p.id === id)!.name + '!');
+}
+$('offer').addEventListener('click', e => { const b = (e.target as HTMLElement).closest('.prize'); if (b) pick([...$('offer').children].indexOf(b)); });
+
+function start(night = table.prizeNight) {
+  table = new Table(night); demo = false; pops.length = 0; flips = 0; showT = 0;
   state = 'play'; hideAll();
   $('hud').hidden = false;
   keys.clear(); holds.clear();
@@ -296,17 +331,23 @@ function start() {
   hud();
 }
 /** Leaving a game from the pause screen keeps a new high score. */
-function keepScore() { if (table.score > best.score) best.score = table.score; }
+function keepScore() {
+  if (!table.prizeNight) { if (table.score > best.score) best.score = table.score; return; }
+  if (table.score > best.prize) best.prize = table.score;
+  if (table.night > best.night) best.night = table.night;
+}
 function gameOver() {
   state = 'over'; setPlaying(false); $('hint').hidden = true;
   sfx('over');
   best.games = best.games + 1;
-  const score = table.score, prev = best.score, isBest = score > prev;
-  if (isBest) best.score = score;
+  const score = table.score, prev = table.prizeNight ? best.prize : best.score, isBest = score > prev;
+  const night = table.prizeNight ? `You reached night ${table.night}, act ${table.show.n + 1}. ` : '', owned = chips();
+  keepScore();
   setTimeout(() => {
     $('end-title').textContent = isBest && prev ? 'New high score!' : 'Game over';
     $('end-score').textContent = score.toLocaleString();
-    $('end-text').textContent = isBest ? (prev ? `Beat your old best of ${prev.toLocaleString()}!` : 'Your first score on the board!') : `Your best is ${prev.toLocaleString()}.`;
+    $('end-owned').innerHTML = owned;
+    $('end-text').textContent = night + (isBest ? (prev ? `Beat your old best of ${prev.toLocaleString()}!` : 'Your first score on the board!') : `Your best is ${prev.toLocaleString()}.`);
     if (isBest && prev) sfx('best');
     show('end');
   }, 1000);
@@ -315,7 +356,7 @@ function pause() { if (state !== 'play') return; state = 'paused'; setPlaying(fa
 function resume() { if (state !== 'paused') return; state = 'play'; hideAll(); setPlaying(true); last = performance.now(); acc = 0; keys.clear(); holds.clear(); }
 
 // ---------- overlays ----------
-const OVERLAYS = ['menu', 'how', 'paused', 'end'];
+const OVERLAYS = ['menu', 'how', 'booth', 'paused', 'end'];
 function show(id: string) {
   for (const o of OVERLAYS) $(o).hidden = o !== id;
   if (id === 'end') (document.activeElement as HTMLElement | null)?.blur();
@@ -331,20 +372,21 @@ function openMenu() {
   state = 'menu'; setPlaying(false); demo = true;
   table = new Table();
   $('hud').hidden = true; $('hint').hidden = true;
-  $('records').textContent = best.score ? `High score ${best.score.toLocaleString()}${best.games ? ` · ${best.games} game${best.games === 1 ? '' : 's'} played` : ''}` : '';
+  $('records').textContent = [best.prize && `Prize Night best ${best.prize.toLocaleString()} (night ${best.night})`, best.score && `Classic best ${best.score.toLocaleString()}`].filter(Boolean).join(' · ');
   syncToggles();
   show('menu');
 }
 
 const click = (id: string, fn: () => void) => $(id).addEventListener('click', () => { unlock(); sfx('click'); fn(); });
-click('play', start);
+click('play-night', () => start(true));
+click('play', () => start(false));
 click('how-btn', () => show('how'));
 click('how-close', openMenu);
 click('pause', pause);
 click('resume', resume);
 click('restart', () => { keepScore(); start(); });
 click('quit', () => { keepScore(); openMenu(); });
-click('end-primary', start);
+click('end-primary', () => start());
 click('end-secondary', openMenu);
 $('music-btn').addEventListener('click', () => { unlock(); setMusic(!getPrefs().music); syncToggles(); });
 $('sfx-btn').addEventListener('click', () => { unlock(); setSfx(!getPrefs().sfx); syncToggles(); sfx('click'); });
@@ -368,6 +410,12 @@ addEventListener('keydown', e => {
     if (e.repeat) return;
     keys.down(e); applyInput();
     return;
+  }
+  if (state === 'pick') {
+    const at = [...$('offer').children].indexOf(document.activeElement as Element), n = table.offer.length;
+    if (k >= '1' && k <= '3') { pick(Number(k) - 1); return; }
+    if (k.startsWith('arrow')) { e.preventDefault(); const d = k === 'arrowleft' || k === 'arrowup' ? -1 : 1; ($('offer').children[at < 0 ? 0 : (at + d + n) % n] as HTMLElement).focus(); return; }
+    if (k === ' ' && at < 0) { e.preventDefault(); return; }
   }
   if (k === 'escape' || k === 'p') {
     if (state === 'play') return pause();

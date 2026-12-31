@@ -28,8 +28,9 @@
     <section class="overlay" id="menu">
       <div class="panel">
         <h1 class="logo">Mini <span>Pinball</span></h1>
-        <p class="tag">A little carnival table. Play the four acts of the show, then hold on for the grand finale!</p>
-        <button class="btn primary" id="play" type="button">Play</button>
+        <p class="tag">Play the four acts of the show and win prizes that change the table.</p>
+        <button class="btn primary" id="play-night" type="button">Prize Night</button>
+        <button class="btn" id="play" type="button">Classic</button>
         <button class="btn" id="how-btn" type="button">How to play</button>
         <div class="toggles">
           <button class="chip" id="music-btn" type="button" aria-pressed="true">♪ Music</button>
@@ -47,11 +48,20 @@
           <li><b>Flippers:</b> <b>←</b>, <b>A</b> or <b>Z</b> for the left, <b>→</b>, <b>D</b> or <b>L</b> for the right. On a phone, tap and hold the <b>left or right half</b> of the screen.</li>
           <li><b>Bumpers</b> score 100. Roll through all <b>three star lanes</b> at the top to raise the multiplier (up to ×5). Each flipper press shifts the lit stars sideways, so you can line up the dark one. Stars and multiplier carry over to your next ball.</li>
           <li><b>The show:</b> the middle of the table says what to go for. Each act pays a bonus. The second brings a <b>second ball</b>, and the fourth is the <b>grand finale</b>: three balls and double points. Losing a ball costs nothing while others are still in play.</li>
+          <li><b>Prize Night:</b> every act you finish and every ball you lose wins a prize. Pick one of three before the next launch. They last all game and add up. After each finale comes a new night, and the table gets steeper. <b>Classic</b> is the same table with no prizes.</li>
           <li>Hit all <b>three targets</b> on the left wall for a 5,000 bonus and a free ball save.</li>
           <li>For the first seconds after a launch, the <b>ball saver</b> gives back a drained ball (once per ball). You get 3 balls.</li>
           <li>P or Esc pauses. Enter plays again from the end screen.</li>
         </ul>
         <button class="btn primary" id="how-close" type="button">Got it</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="booth" hidden>
+      <div class="panel wide">
+        <h2 id="booth-title">Pick a prize</h2>
+        <div class="prizes" id="offer"></div>
+        <p class="owned" id="owned"></p>
       </div>
     </section>
 
@@ -69,6 +79,7 @@
         <h2 id="end-title">Game over</h2>
         <p class="end-score" id="end-score"></p>
         <p class="tag" id="end-text"></p>
+        <p class="owned" id="end-owned"></p>
         <button class="btn primary" id="end-primary" type="button">Play again</button>
         <button class="btn" id="end-secondary" type="button">Menu</button>
       </div>
