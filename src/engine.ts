@@ -30,7 +30,7 @@ export const PRIZES: Prize[] = [
   { id: 'post', icon: '🌀', name: 'Spring post', text: 'Bounces 3 balls back from the gap', max: 9 },
   { id: 'bumpers', icon: '💥', name: 'Hot bumpers', text: 'Bumpers are worth +100 more', max: 4 },
   { id: 'saver', icon: '🛟', name: 'Long saver', text: 'The ball saver lasts 10 seconds more', max: 2 },
-  { id: 'twin', icon: '👯', name: 'Twin launch', text: 'Every launch sends in a second ball', max: 1 },
+  { id: 'twin', icon: '<svg viewBox="0 0 40 40"><circle cx="13" cy="24" r="10" fill="#cfcfe0"/><circle cx="27" cy="15" r="10" fill="#fff"/></svg>', name: 'Twin launch', text: 'Every launch sends in a second ball', max: 1 },
   { id: 'stars', icon: '⭐', name: 'Star power', text: 'Multiplier up by 1 now, and it can go higher', max: 5 },
   { id: 'ball', icon: '⚪', name: 'Extra ball', text: 'One more ball to play', max: 2 },
   { id: 'targets', icon: '🎯', name: 'Big targets', text: 'Wall targets are bigger and pay double', max: 1 },
