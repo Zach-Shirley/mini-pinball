@@ -119,3 +119,5 @@ html, body { margin: 0; height: 100%; background: #1a0f2e; overflow: hidden; tou
 .prize svg, .owned svg { width: 1.15em; height: 1.15em; vertical-align: -0.2em; overflow: visible; }
 
 .owned svg { width: 1.5em; height: 1.5em; vertical-align: -0.45em; }
+/* sideways phones: the hint sits beside the table, not over its top lanes */
+@media (max-height: 520px) and (min-width: 600px) { .hint { left: calc(25vw - 40px); top: 92px; max-width: 210px; } }
